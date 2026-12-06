@@ -1,0 +1,751 @@
+USE MeatAnalysisDB;
+
+SELECT COUNT(*) AS TotalRows
+FROM dbo.MeatSpoilage;
+
+SELECT TOP 10 *
+FROM dbo.MeatSpoilage;
+
+
+SELECT
+    COUNT(*) AS Total_Rows,
+    COUNT(DISTINCT Item_ID) AS Unique_Items,
+    COUNT(DISTINCT Facility_ID) AS Unique_Facilities
+FROM dbo.MeatSpoilage;
+
+SELECT
+    SUM(CASE WHEN [Timestamp] IS NULL THEN 1 ELSE 0 END) AS Missing_Timestamp,
+    SUM(CASE WHEN Item_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Item_ID,
+    SUM(CASE WHEN Facility_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Facility_ID,
+    SUM(CASE WHEN Meat_Type IS NULL THEN 1 ELSE 0 END) AS Missing_Meat_Type,
+    SUM(CASE WHEN Packaging IS NULL THEN 1 ELSE 0 END) AS Missing_Packaging,
+    SUM(CASE WHEN Elapsed_Time_Hours IS NULL THEN 1 ELSE 0 END) AS Missing_Elapsed_Time,
+    SUM(CASE WHEN Ambient_Temp_C IS NULL THEN 1 ELSE 0 END) AS Missing_Temperature,
+    SUM(CASE WHEN Ambient_Humidity_Pct IS NULL THEN 1 ELSE 0 END) AS Missing_Humidity,
+    SUM(CASE WHEN Sensor_MQ2_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ2,
+    SUM(CASE WHEN Sensor_MQ3_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ3,
+    SUM(CASE WHEN Sensor_MQ4_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ4,
+    SUM(CASE WHEN Sensor_MQ8_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ8,
+    SUM(CASE WHEN Sensor_MQ135_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ135,
+    SUM(CASE WHEN Sensor_MQ137_ADC IS NULL THEN 1 ELSE 0 END) AS Missing_MQ137,
+    SUM(CASE WHEN Target_TVC_log10 IS NULL THEN 1 ELSE 0 END) AS Missing_TVC,
+    SUM(CASE WHEN Target_Spoilage_Class IS NULL THEN 1 ELSE 0 END) AS Missing_Spoilage_Class
+FROM dbo.MeatSpoilage;
+
+
+SELECT
+    150830 AS Total_Rows,
+    16 AS Total_Columns,
+    150830 * 16 AS Total_Cells, (
+        913 + 1744 + 904 + 1096 +
+        3294 + 5972 + 4947 + 4876 +
+        5249 + 3344 + 1117 + 1117) AS Total_Missing_Values;
+
+
+
+SELECT
+    COUNT(*) AS Total_Rows,
+    COUNT(*) - COUNT(DISTINCT CONCAT(
+        [Timestamp], '|',
+        Item_ID, '|',
+        Facility_ID, '|',
+        Meat_Type, '|',
+        Packaging, '|',
+        Elapsed_Time_Hours, '|',
+        Ambient_Temp_C, '|',
+        Ambient_Humidity_Pct, '|',
+        Sensor_MQ2_ADC, '|',
+        Sensor_MQ3_ADC, '|',
+        Sensor_MQ4_ADC, '|',
+        Sensor_MQ8_ADC, '|',
+        Sensor_MQ135_ADC, '|',
+        Sensor_MQ137_ADC, '|',
+        Target_TVC_log10, '|',
+        Target_Spoilage_Class
+    )) AS Duplicate_Rows
+FROM dbo.MeatSpoilage;
+
+SELECT TOP 20
+    [Timestamp],
+    Item_ID,
+    Facility_ID,
+    Meat_Type,
+    Packaging,
+    Elapsed_Time_Hours,
+    Ambient_Temp_C,
+    Ambient_Humidity_Pct,
+    Sensor_MQ2_ADC,
+    Sensor_MQ3_ADC,
+    Sensor_MQ4_ADC,
+    Sensor_MQ8_ADC,
+    Sensor_MQ135_ADC,
+    Sensor_MQ137_ADC,
+    Target_TVC_log10,
+    Target_Spoilage_Class,
+    COUNT(*) AS Duplicate_Count
+FROM dbo.MeatSpoilage
+GROUP BY
+    [Timestamp],
+    Item_ID,
+    Facility_ID,
+    Meat_Type,
+    Packaging,
+    Elapsed_Time_Hours,
+    Ambient_Temp_C,
+    Ambient_Humidity_Pct,
+    Sensor_MQ2_ADC,
+    Sensor_MQ3_ADC,
+    Sensor_MQ4_ADC,
+    Sensor_MQ8_ADC,
+    Sensor_MQ135_ADC,
+    Sensor_MQ137_ADC,
+    Target_TVC_log10,
+    Target_Spoilage_Class
+HAVING COUNT(*) > 1
+ORDER BY Duplicate_Count DESC;
+
+
+USE MeatAnalysisDB;
+
+SELECT DISTINCT *
+INTO dbo.MeatSpoilage_Clean
+FROM dbo.MeatSpoilage;
+
+
+SELECT
+    (SELECT COUNT(*) FROM dbo.MeatSpoilage) AS Original_Rows,
+    (SELECT COUNT(*) FROM dbo.MeatSpoilage_Clean) AS Clean_Rows,
+    (SELECT COUNT(*) FROM dbo.MeatSpoilage)
+    -
+    (SELECT COUNT(*) FROM dbo.MeatSpoilage_Clean) AS Removed_Duplicates;
+
+
+USE MeatAnalysisDB;
+GO
+
+SELECT
+    SUM(CASE
+        WHEN Ambient_Temp_C < -15 OR Ambient_Temp_C > 100
+        THEN 1 ELSE 0
+    END) AS Invalid_Temperature,
+
+    SUM(CASE
+        WHEN Ambient_Humidity_Pct < 0
+             OR Ambient_Humidity_Pct > 100
+        THEN 1 ELSE 0
+    END) AS Invalid_Humidity,
+
+    SUM(CASE WHEN Sensor_MQ2_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ2_65535,
+
+    SUM(CASE WHEN Sensor_MQ3_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ3_65535,
+
+    SUM(CASE WHEN Sensor_MQ4_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ4_65535,
+
+    SUM(CASE WHEN Sensor_MQ8_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ8_65535,
+
+    SUM(CASE WHEN Sensor_MQ135_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ135_65535,
+
+    SUM(CASE WHEN Sensor_MQ137_ADC = 65535
+             THEN 1 ELSE 0 END) AS MQ137_655
+
+FROM dbo.MeatSpoilage_Clean;
+
+
+SELECT
+    Ambient_Temp_C,
+    COUNT(*) AS Frequency
+FROM dbo.MeatSpoilage_Clean
+WHERE Ambient_Temp_C < -15
+   OR Ambient_Temp_C > 100
+GROUP BY Ambient_Temp_C
+ORDER BY Ambient_Temp_C;
+
+
+SELECT
+    Ambient_Humidity_Pct,
+    COUNT(*) AS Frequency
+FROM dbo.MeatSpoilage_Clean
+WHERE Ambient_Humidity_Pct < 0
+   OR Ambient_Humidity_Pct > 100
+GROUP BY Ambient_Humidity_Pct
+ORDER BY Ambient_Humidity_Pct;
+
+
+SELECT COUNT(*) AS Rows_To_Delete
+FROM dbo.MeatSpoilage_Clean
+WHERE
+    Ambient_Temp_C < -15
+    OR Ambient_Temp_C > 100
+    OR Ambient_Humidity_Pct < 0
+    OR Ambient_Humidity_Pct > 100
+    OR Sensor_MQ2_ADC = 65535
+    OR Sensor_MQ3_ADC = 65535
+    OR Sensor_MQ4_ADC = 65535
+    OR Sensor_MQ8_ADC = 65535
+    OR Sensor_MQ135_ADC = 65535
+    OR Sensor_MQ137_ADC = 65535;
+
+
+    USE MeatAnalysisDB;
+GO
+
+SELECT *
+INTO dbo.MeatSpoilage_Final
+FROM dbo.MeatSpoilage_Clean
+WHERE
+    Ambient_Temp_C BETWEEN -15 AND 100
+    AND Ambient_Humidity_Pct BETWEEN 0 AND 100
+    AND Sensor_MQ2_ADC <> 65535
+    AND Sensor_MQ3_ADC <> 65535
+    AND Sensor_MQ4_ADC <> 65535
+    AND Sensor_MQ8_ADC <> 65535
+    AND Sensor_MQ135_ADC <> 65535
+    AND Sensor_MQ137_ADC <> 65535;
+
+
+
+    ALTER TABLE dbo.MeatSpoilage_Final
+ADD
+    [Year] INT,
+    [Month] INT,
+    [Month_Name] NVARCHAR(20),
+    [Season] NVARCHAR(20);
+GO
+
+UPDATE dbo.MeatSpoilage_Final
+SET
+    [Year] = YEAR(TRY_CONVERT(DATETIME, Timestamp)),
+    [Month] = MONTH(TRY_CONVERT(DATETIME, Timestamp)),
+    [Month_Name] = DATENAME(MONTH, TRY_CONVERT(DATETIME, Timestamp)),
+    [Season] = CASE
+        WHEN MONTH(TRY_CONVERT(DATETIME, Timestamp)) IN (12, 1, 2)
+            THEN 'Winter'
+        WHEN MONTH(TRY_CONVERT(DATETIME, Timestamp)) IN (3, 4, 5)
+            THEN 'Spring'
+        WHEN MONTH(TRY_CONVERT(DATETIME, Timestamp)) IN (6, 7, 8)
+            THEN 'Summer'
+        WHEN MONTH(TRY_CONVERT(DATETIME, Timestamp)) IN (9, 10, 11)
+            THEN 'Autumn'
+    END;
+GO
+
+
+SELECT TOP 10
+    Timestamp,
+    [Year],
+    [Month],
+    Month_Name,
+    Season
+FROM dbo.MeatSpoilage_Final;
+
+
+SELECT
+    COUNT(*) AS Total_Rows,
+
+    SUM(CASE
+        WHEN Target_TVC_log10 IS NULL
+        THEN 1 ELSE 0
+    END) AS Missing_TVC,
+
+    SUM(CASE
+        WHEN Target_Spoilage_Class IS NULL
+             OR LTRIM(RTRIM(Target_Spoilage_Class)) = ''
+        THEN 1 ELSE 0
+    END) AS Missing_Spoilage_Class,
+
+    MIN(Target_TVC_log10) AS Min_TVC,
+    MAX(Target_TVC_log10) AS Max_TVC
+
+FROM dbo.MeatSpoilage_Final;
+
+SELECT
+    Target_Spoilage_Class,
+    COUNT(*) AS Frequency
+FROM dbo.MeatSpoilage_Final
+GROUP BY Target_Spoilage_Class
+ORDER BY Frequency DESC;
+
+
+SELECT
+    SUM(CASE
+        WHEN Target_TVC_log10 IS NULL
+         AND Target_Spoilage_Class IS NULL
+        THEN 1 ELSE 0
+    END) AS Missing_Both,
+
+    SUM(CASE
+        WHEN Target_TVC_log10 IS NULL
+         AND Target_Spoilage_Class IS NOT NULL
+        THEN 1 ELSE 0
+    END) AS Missing_TVC_Only,
+
+    SUM(CASE
+        WHEN Target_TVC_log10 IS NOT NULL
+         AND Target_Spoilage_Class IS NULL
+        THEN 1 ELSE 0
+    END) AS Missing_Class_Only
+FROM dbo.MeatSpoilage_Final;
+
+
+USE MeatAnalysisDB;
+GO
+
+SELECT *
+INTO dbo.MeatSpoilage_Complete
+FROM dbo.MeatSpoilage_Final
+WHERE Target_TVC_log10 IS NOT NULL
+  AND Target_Spoilage_Class IS NOT NULL;go
+
+
+
+ SELECT COUNT(*) AS Final_Rows
+FROM dbo.MeatSpoilage_Complete;
+GO
+USE MeatAnalysisDB;
+GO
+WITH SensorData AS (
+    SELECT
+        Sensor_Name,
+        Sensor_Value
+    FROM dbo.MeatSpoilage_Complete
+    CROSS APPLY (
+        VALUES
+            ('MQ2', Sensor_MQ2_ADC),
+            ('MQ3', Sensor_MQ3_ADC),
+            ('MQ4', Sensor_MQ4_ADC),
+            ('MQ8', Sensor_MQ8_ADC),
+            ('MQ135', Sensor_MQ135_ADC),
+            ('MQ137', Sensor_MQ137_ADC)
+    ) AS S(Sensor_Name, Sensor_Value)
+    WHERE Sensor_Value IS NOT NULL),
+SensorStatistics AS (
+    SELECT
+        Sensor_Name,
+        Sensor_Value,
+        AVG(Sensor_Value) OVER (
+            PARTITION BY Sensor_Name
+        ) AS Mean_Value,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (
+            ORDER BY Sensor_Value
+        ) OVER (
+            PARTITION BY Sensor_Name
+        ) AS Median_Value
+    FROM SensorData)
+SELECT DISTINCT
+    Sensor_Name,
+    Mean_Value,
+    Median_Value
+FROM SensorStatistics
+ORDER BY Sensor_Name;
+SELECT
+    'MQ2' AS Sensor,
+    AVG(Sensor_MQ2_ADC) AS Mean,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (
+        ORDER BY Sensor_MQ2_ADC
+    ) OVER () AS Median
+FROM dbo.MeatSpoilage_Complete;
+USE MeatAnalysisDB;
+GO
+WITH SensorData AS (SELECT
+        Sensor_Name,
+        Sensor_Value
+    FROM dbo.MeatSpoilage_Complete
+    CROSS APPLY (
+        VALUES
+            ('MQ2', Sensor_MQ2_ADC),
+            ('MQ3', Sensor_MQ3_ADC),
+            ('MQ4', Sensor_MQ4_ADC),
+            ('MQ8', Sensor_MQ8_ADC),
+            ('MQ135', Sensor_MQ135_ADC),
+            ('MQ137', Sensor_MQ137_ADC)
+    ) AS S(Sensor_Name, Sensor_Value)
+    WHERE Sensor_Value IS NOT NULL),
+MeanValues AS (
+    SELECT
+        Sensor_Name,
+        AVG(Sensor_Value) AS Mean
+    FROM SensorData
+    GROUP BY Sensor_Name),
+MedianValues AS (
+    SELECT DISTINCT
+        Sensor_Name,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (
+            ORDER BY Sensor_Value
+        ) OVER (
+            PARTITION BY Sensor_Name) AS Median
+    FROM SensorData)
+SELECT
+    M.Sensor_Name AS Sensor,
+    ROUND(M.Mean, 2) AS Mean,
+    ROUND(D.Median, 2) AS Median
+FROM MeanValues M
+INNER JOIN MedianValues D
+    ON M.Sensor_Name = D.Sensor_Name
+ORDER BY M.Sensor_Name;
+
+
+
+USE MeatAnalysisDB;
+GO
+SELECT
+    COUNT(*) AS Total_Records,
+    COUNT(DISTINCT Item_ID) AS Unique_Items,
+    COUNT(DISTINCT Facility_ID) AS Number_of_Facilities,
+    MIN(Timestamp) AS First_Date,
+    MAX(Timestamp) AS Last_Date,
+    MIN(Elapsed_Time_Hours) AS Min_Elapsed_Hours,
+    MAX(Elapsed_Time_Hours) AS Max_Elapsed_Hours,
+    AVG(Elapsed_Time_Hours) AS Average_Elapsed_Hours
+FROM dbo.MeatSpoilage_Complete;
+
+
+SELECT
+    Meat_Type,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 / (SELECT COUNT(*) FROM dbo.MeatSpoilage_Complete),2
+    ) AS Percentage
+FROM dbo.MeatSpoilage_Complete
+GROUP BY Meat_Type
+ORDER BY Record_Count DESC;
+
+
+USE MeatAnalysisDB;
+GO
+
+UPDATE dbo.MeatSpoilage_Analysis
+SET Packaging =
+    CASE
+        WHEN LOWER(TRIM(Packaging)) IN
+            ('aerobic', 'aerobic-pack', 'air')
+            THEN 'Air'
+
+        WHEN LOWER(TRIM(Packaging)) IN
+            ('vacuum', 'vacuum-sealed', 'vac')
+            THEN 'Vacuum'
+
+        WHEN LOWER(TRIM(Packaging)) IN
+            ('map', 'm.a.p.', 'modified_atmosphere')
+            THEN 'MAP'
+
+        WHEN Packaging IS NULL
+            THEN 'Unknown'
+
+        ELSE Packaging
+    END;
+GO
+
+
+
+SELECT
+    Packaging,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        (SELECT COUNT(*) FROM dbo.MeatSpoilage_Analysis),
+        2
+    ) AS Percentage
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY Packaging
+ORDER BY Record_Count DESC;
+
+SELECT
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        (SELECT COUNT(*) FROM dbo.MeatSpoilage_Analysis),
+        2
+    ) AS Percentage
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY Target_Spoilage_Class
+ORDER BY Record_Count DESC;
+
+
+
+SELECT
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(AVG(Target_TVC_log10), 3) AS Mean_TVC,
+    MIN(Target_TVC_log10) AS Min_TVC,
+    MAX(Target_TVC_log10) AS Max_TVC
+FROM dbo.MeatSpoilage_Analysis
+WHERE Target_TVC_log10 IS NOT NULL
+GROUP BY Target_Spoilage_Class
+ORDER BY Mean_TVC;
+
+
+SELECT
+    ISNULL(Meat_Type, 'Unknown') AS Meat_Type,
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (PARTITION BY Meat_Type),
+        2
+    ) AS Percentage_Within_Meat
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY
+    Meat_Type,
+    Target_Spoilage_Class
+ORDER BY
+    Meat_Type,
+    Target_Spoilage_Class;
+
+
+
+    SELECT
+    Packaging,
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (PARTITION BY Packaging),
+        2
+    ) AS Percentage_Within_Packaging
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY
+    Packaging,
+    Target_Spoilage_Class
+ORDER BY
+    Packaging,
+    Target_Spoilage_Class;
+
+
+
+    SELECT
+    CASE
+        WHEN Ambient_Temp_C <= 0 THEN 'Freezing (<=0)'
+        WHEN Ambient_Temp_C <= 4 THEN 'Refrigerated (0-4)'
+        WHEN Ambient_Temp_C <= 10 THEN 'Cool (4-10)'
+        WHEN Ambient_Temp_C <= 20 THEN 'Moderate (10-20)'
+        ELSE 'High (>20)'
+    END AS Temperature_Category,
+
+    Target_Spoilage_Class,
+
+    COUNT(*) AS Record_Count,
+
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (
+            PARTITION BY
+                CASE
+                    WHEN Ambient_Temp_C <= 0 THEN 'Freezing (<=0)'
+                    WHEN Ambient_Temp_C <= 4 THEN 'Refrigerated (0-4)'
+                    WHEN Ambient_Temp_C <= 10 THEN 'Cool (4-10)'
+                    WHEN Ambient_Temp_C <= 20 THEN 'Moderate (10-20)'
+                    ELSE 'High (>20)'
+                END
+        ),
+        2
+    ) AS Percentage
+
+FROM dbo.MeatSpoilage_Analysis
+
+GROUP BY
+    CASE
+        WHEN Ambient_Temp_C <= 0 THEN 'Freezing (<=0)'
+        WHEN Ambient_Temp_C <= 4 THEN 'Refrigerated (0-4)'
+        WHEN Ambient_Temp_C <= 10 THEN 'Cool (4-10)'
+        WHEN Ambient_Temp_C <= 20 THEN 'Moderate (10-20)'
+        ELSE 'High (>20)'
+    END,
+    Target_Spoilage_Class
+
+ORDER BY Temperature_Category, Target_Spoilage_Class;
+
+
+
+SELECT
+    CASE
+        WHEN Ambient_Humidity_Pct <= 30 THEN 'Low (0-30%)'
+        WHEN Ambient_Humidity_Pct <= 50 THEN 'Moderate (30-50%)'
+        WHEN Ambient_Humidity_Pct <= 70 THEN 'High (50-70%)'
+        ELSE 'Very High (70-100%)'
+    END AS Humidity_Category,
+
+    Target_Spoilage_Class,
+
+    COUNT(*) AS Record_Count,
+
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (
+            PARTITION BY
+                CASE
+                    WHEN Ambient_Humidity_Pct <= 30 THEN 'Low (0-30%)'
+                    WHEN Ambient_Humidity_Pct <= 50 THEN 'Moderate (30-50%)'
+                    WHEN Ambient_Humidity_Pct <= 70 THEN 'High (50-70%)'
+                    ELSE 'Very High (70-100%)'
+                END
+        ),
+        2
+    ) AS Percentage
+
+FROM dbo.MeatSpoilage_Analysis
+
+GROUP BY
+    CASE
+        WHEN Ambient_Humidity_Pct <= 30 THEN 'Low (0-30%)'
+        WHEN Ambient_Humidity_Pct <= 50 THEN 'Moderate (30-50%)'
+        WHEN Ambient_Humidity_Pct <= 70 THEN 'High (50-70%)'
+        ELSE 'Very High (70-100%)'
+    END,
+    Target_Spoilage_Class
+
+ORDER BY Humidity_Category, Target_Spoilage_Class;
+
+
+
+SELECT
+    CASE
+        WHEN Elapsed_Time_Hours <= 24 THEN '0-24 Hours'
+        WHEN Elapsed_Time_Hours <= 72 THEN '1-3 Days'
+        WHEN Elapsed_Time_Hours <= 168 THEN '3-7 Days'
+        WHEN Elapsed_Time_Hours <= 336 THEN '7-14 Days'
+        ELSE '>14 Days'
+    END AS Storage_Duration,
+
+    Target_Spoilage_Class,
+
+    COUNT(*) AS Record_Count,
+
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (
+            PARTITION BY
+                CASE
+                    WHEN Elapsed_Time_Hours <= 24 THEN '0-24 Hours'
+                    WHEN Elapsed_Time_Hours <= 72 THEN '1-3 Days'
+                    WHEN Elapsed_Time_Hours <= 168 THEN '3-7 Days'
+                    WHEN Elapsed_Time_Hours <= 336 THEN '7-14 Days'
+                    ELSE '>14 Days'
+                END
+        ),
+        2
+    ) AS Percentage
+
+FROM dbo.MeatSpoilage_Analysis
+
+GROUP BY
+    CASE
+        WHEN Elapsed_Time_Hours <= 24 THEN '0-24 Hours'
+        WHEN Elapsed_Time_Hours <= 72 THEN '1-3 Days'
+        WHEN Elapsed_Time_Hours <= 168 THEN '3-7 Days'
+        WHEN Elapsed_Time_Hours <= 336 THEN '7-14 Days'
+        ELSE '>14 Days'
+    END,
+    Target_Spoilage_Class
+
+ORDER BY Storage_Duration, Target_Spoilage_Class;
+
+
+
+USE MeatAnalysisDB;
+GO
+
+WITH SensorData AS (
+    SELECT
+        Target_Spoilage_Class,
+        Sensor_Name,
+        Sensor_Value
+    FROM dbo.MeatSpoilage_Analysis
+    CROSS APPLY (
+        VALUES
+            ('MQ2', Sensor_MQ2_ADC),
+            ('MQ3', Sensor_MQ3_ADC),
+            ('MQ4', Sensor_MQ4_ADC),
+            ('MQ8', Sensor_MQ8_ADC),
+            ('MQ135', Sensor_MQ135_ADC),
+            ('MQ137', Sensor_MQ137_ADC)
+    ) AS S(Sensor_Name, Sensor_Value)
+    WHERE Sensor_Value IS NOT NULL
+),
+MeanValues AS (
+    SELECT
+        Target_Spoilage_Class,
+        Sensor_Name,
+        COUNT(*) AS Record_Count,
+        AVG(Sensor_Value) AS Mean
+    FROM SensorData
+    GROUP BY
+        Target_Spoilage_Class,
+        Sensor_Name
+),
+MedianValues AS (
+    SELECT DISTINCT
+        Target_Spoilage_Class,
+        Sensor_Name,
+        PERCENTILE_CONT(0.5)
+        WITHIN GROUP (ORDER BY Sensor_Value)
+        OVER (
+            PARTITION BY
+                Target_Spoilage_Class,
+                Sensor_Name
+        ) AS Median
+    FROM SensorData
+)
+SELECT
+    M.Target_Spoilage_Class,
+    M.Sensor_Name,
+    M.Record_Count,
+    ROUND(M.Mean, 2) AS Mean,
+    ROUND(D.Median, 2) AS Median
+FROM MeanValues M
+INNER JOIN MedianValues D
+    ON M.Target_Spoilage_Class = D.Target_Spoilage_Class
+    AND M.Sensor_Name = D.Sensor_Name
+ORDER BY
+    M.Sensor_Name,
+    M.Target_Spoilage_Class;
+
+
+
+    SELECT
+    Season,
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (PARTITION BY Season),
+        2
+    ) AS Percentage_Within_Season
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY
+    Season,
+    Target_Spoilage_Class
+ORDER BY
+    CASE Season
+        WHEN 'Winter' THEN 1
+        WHEN 'Spring' THEN 2
+        WHEN 'Summer' THEN 3
+        WHEN 'Autumn' THEN 4
+    END,
+    Target_Spoilage_Class;
+
+
+
+    SELECT
+    Month,
+    Month_Name,
+    Target_Spoilage_Class,
+    COUNT(*) AS Record_Count,
+    ROUND(
+        COUNT(*) * 100.0 /
+        SUM(COUNT(*)) OVER (PARTITION BY Month),
+        2
+    ) AS Percentage
+FROM dbo.MeatSpoilage_Analysis
+GROUP BY
+    Month,
+    Month_Name,
+    Target_Spoilage_Class
+ORDER BY
+    Month,
+    Target_Spoilage_Class;
